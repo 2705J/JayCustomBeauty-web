@@ -86,6 +86,7 @@ const DEFAULT_PROFILE = {
   phone: "",
   email: "",
   aboutPhoto: null,
+  sizeGuide: null,
   aboutText: "",
   rules: "",
   monthlyPhrase: "",
@@ -154,17 +155,17 @@ async function storageSet(key, value) {
   }
 }
 // Reduce las fotos antes de guardarlas
-function compressImage(file, cb) {
+function compressImage(file, cb, max = 1000) {
   const url = URL.createObjectURL(file);
   const img = new window.Image();
   img.onload = () => {
-    const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+    const k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement("canvas");
     c.width = Math.round(img.width * k);
     c.height = Math.round(img.height * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     URL.revokeObjectURL(url);
-    cb(c.toDataURL("image/jpeg", 0.75));
+    cb(c.toDataURL("image/jpeg", max > 1000 ? 0.85 : 0.75));
   };
   img.onerror = () => alert("No se pudo leer la foto. Prueba con otra.");
   img.src = url;
@@ -296,6 +297,8 @@ export default function App() {
         .hero-font { font-family: 'Cormorant Garamond', serif; font-weight: 400; }
         .jcb-input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid ${COLORS.border}; background: #FFFFFF; color: ${COLORS.ink}; outline: none; }
         .jcb-input:focus { border-color: ${COLORS.accent}; }
+        @keyframes jcbPulse { 0% { box-shadow: 0 0 0 0 rgba(227,28,121,0.45); } 70% { box-shadow: 0 0 0 14px rgba(227,28,121,0); } 100% { box-shadow: 0 0 0 0 rgba(227,28,121,0); } }
+        .jcb-pulse { animation: jcbPulse 2.2s infinite; }
         .jcb-mini-input { padding: 6px 10px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: #FFF; color: ${COLORS.ink}; }
       `}</style>
 
@@ -487,9 +490,9 @@ function ClientView({ profile, services, reviews, faqs, onSubmit, onGiftCardRequ
                 style={{ background: COLORS.accent, color: "#FFF" }}>
                 Reservar cita
               </button>
-              <button onClick={() => setMode("services")} className="px-8 py-3.5 rounded-full display-font text-sm transition"
-                style={{ background: "transparent", color: COLORS.ink, border: `1.5px solid ${COLORS.border}` }}>
-                Ver servicios
+              <button onClick={() => setMode("services")} className="jcb-pulse px-8 py-3.5 rounded-full display-font text-sm transition flex items-center justify-center gap-2"
+                style={{ background: COLORS.soft, color: COLORS.accentDark, border: `1.5px solid ${COLORS.accent}` }}>
+                <Sparkles size={15} /> ¿Qué servicio me quiero realizar?
               </button>
             </div>
           </div>
@@ -586,13 +589,15 @@ function ClientView({ profile, services, reviews, faqs, onSubmit, onGiftCardRequ
       {mode === "services" && (
         <div className="max-w-2xl mx-auto px-6 pt-10 pb-20">
           <BackButton onClick={() => setMode("menu")} />
-          <h2 className="display-font text-xl mb-6" style={{ color: COLORS.ink }}>Servicios</h2>
+          <h2 className="display-font text-xl mb-2" style={{ color: COLORS.ink }}>¿Qué servicio me quiero realizar?</h2>
+          <p className="text-sm mb-8" style={{ color: COLORS.muted }}>Así trabajo y esto es lo que puedes pedirte. Toca cualquier foto para ver más detalles.</p>
           {SERVICE_CATEGORIES.map((cat) => {
             const items = services.filter((s) => (s.category || "Manicura").trim() === cat);
             if (items.length === 0) return null;
             return (
               <div key={cat} className="mb-8">
                 <div className="flex items-center gap-3 mb-4"><h3 className="display-font text-lg" style={{ color: COLORS.ink }}>{cat}</h3><div className="flex-1 h-px" style={{ background: COLORS.border }} /></div>
+                {cat === "Manicura" && <SizeGuide src={profile.sizeGuide} />}
                 <div className="grid grid-cols-2 gap-3">
                   {items.map((s) => (
                     <button key={s.id} onClick={() => setViewingService(s)} className="text-left rounded-2xl overflow-hidden transition"
@@ -613,6 +618,12 @@ function ClientView({ profile, services, reviews, faqs, onSubmit, onGiftCardRequ
               </div>
             );
           })}
+
+          <div className="text-center mt-4">
+            <button onClick={() => setMode("booking")} className="px-8 py-3.5 rounded-full display-font text-sm transition" style={{ background: COLORS.accent, color: "#FFF" }}>
+              Reservar cita
+            </button>
+          </div>
 
           {viewingService && (
             <div className="fixed inset-0 flex items-center justify-center p-6 z-50" style={{ background: "rgba(36,16,20,0.45)" }} onClick={() => setViewingService(null)}>
@@ -740,6 +751,32 @@ function ClientCalendar({ selectedDate, onSelectDate, datesWithHours }) {
   );
 }
 
+function SizeGuide({ src }) {
+  const [open, setOpen] = useState(false);
+  if (!src) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="w-full text-left rounded-2xl overflow-hidden mb-5" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
+        <img src={src} alt="Guía de tallas" className="w-full max-h-72 object-cover object-top" />
+        <div className="p-3 flex items-center justify-between">
+          <span className="service-title text-sm">Guía de tallas</span>
+          <span className="text-xs" style={{ color: COLORS.accentSoft }}>Toca para ampliar</span>
+        </div>
+      </button>
+      {open && (
+        <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ background: "rgba(36,16,20,0.7)" }} onClick={() => setOpen(false)}>
+          <div className="max-w-lg w-full max-h-full overflow-auto rounded-2xl" style={{ background: COLORS.bg }} onClick={(e) => e.stopPropagation()}>
+            <img src={src} alt="Guía de tallas" className="w-full" />
+            <div className="p-4 text-center">
+              <button onClick={() => setOpen(false)} className="text-sm underline" style={{ color: COLORS.accentSoft }}>Cerrar</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function BackButton({ onClick }) {
   return (
     <button onClick={onClick} className="flex items-center gap-1 text-xs mb-6 opacity-70 hover:opacity-100" style={{ color: COLORS.muted }}>
@@ -751,9 +788,24 @@ function BackButton({ onClick }) {
 function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWithHours, onSubmit }) {
   const [selectedService, setSelectedService] = useState(null);
   const [extraIds, setExtraIds] = useState([]);
+  const [step, setStep] = useState(1); // 1 = servicio, 2 = ¿algo más?, 3 = día y datos
+  const [sending, setSending] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", date: "", time: "" });
   const [sent, setSent] = useState(false);
   const slots = slotsForDate(form.date);
+
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
+
+  const catOf = (sv) => ((sv && sv.category) || "Manicura").trim();
+  // Solo se ofrecen como extra servicios de OTRA categoría (así no se repite la talla)
+  const extraOptions = selectedService ? services.filter((s) => s.id !== selectedService.id && catOf(s) !== catOf(selectedService)) : [];
+  const chooseService = (s) => {
+    setSelectedService(s);
+    setExtraIds([]);
+    const hasExtras = services.some((x) => x.id !== s.id && catOf(x) !== catOf(s));
+    setStep(hasExtras ? 2 : 3);
+  };
+  const resetService = () => { setSelectedService(null); setExtraIds([]); setStep(1); };
 
   const extraServices = services.filter((s) => extraIds.includes(s.id));
   const totalPrice = (selectedService?.price || 0) + extraServices.reduce((sum, s) => sum + s.price, 0);
@@ -761,17 +813,23 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
 
   const toggleExtra = (id) => setExtraIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!selectedService || !form.name || !form.email || !form.date || !form.time) return;
-    onSubmit({
+    if (sending || !selectedService || !form.name || !form.email || !form.date || !form.time) return;
+    setSending(true);
+    try {
+      await onSubmit({
       ...form,
       serviceId: selectedService.id,
       serviceName: extraServices.length ? `${selectedService.name} + ${extraServices.map((s) => s.name).join(" + ")}` : selectedService.name,
       totalPrice,
       totalDuration,
-    });
-    setSent(true);
+      });
+      setSent(true);
+    } catch (err) {
+      console.error(err);
+    }
+    setSending(false);
   };
 
   if (sent) {
@@ -785,7 +843,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
           Tu cita para el {formatDateHuman(form.date)} a las {form.time} está en revisión. Te avisaré en cuanto quede confirmada.
         </p>
         <button
-          onClick={() => { setSent(false); setSelectedService(null); setExtraIds([]); setForm({ name: "", phone: "", email: "", date: "", time: "" }); }}
+          onClick={() => { setSent(false); setStep(1); setSelectedService(null); setExtraIds([]); setForm({ name: "", phone: "", email: "", date: "", time: "" }); }}
           className="mt-8 text-sm underline" style={{ color: COLORS.accentSoft }}
         >
           Reservar otra cita
@@ -797,10 +855,16 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
   return (
     <div>
       <h2 className="display-font text-xl md:text-2xl mb-2" style={{ color: COLORS.ink }}>Reserva tu cita</h2>
-      <p className="mb-1" style={{ color: COLORS.muted }}>Elige tu servicio, la fecha y la hora que mejor te venga.</p>
-      <p className="mb-8 text-xs italic" style={{ color: COLORS.muted }}>Los precios son de partida para diseños sencillos; el precio final puede variar según el diseño elegido.</p>
+      {step === 1 && (
+        <>
+          <div className="mb-6 px-4 py-3 rounded-xl text-sm" style={{ background: COLORS.soft, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}>
+            <span className="font-medium">Precios orientativos.</span> Los importes indicados son precios base; el precio final se confirma al recibir tu diseño.
+          </div>
+          <p className="mb-8" style={{ color: COLORS.muted }}>Elige tu servicio, la fecha y la hora que mejor te venga.</p>
+        </>
+      )}
 
-      {!selectedService && (
+      {step === 1 && (
         <div className="mb-8">
           {SERVICE_CATEGORIES.map((cat) => {
             const items = services.filter((s) => (s.category || "Manicura").trim() === cat);
@@ -808,6 +872,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
             return (
               <div key={cat} className="mb-8">
                 <div className="flex items-center gap-3 mb-4"><h3 className="display-font text-lg" style={{ color: COLORS.ink }}>{cat}</h3><div className="flex-1 h-px" style={{ background: COLORS.border }} /></div>
+                {cat === "Manicura" && <SizeGuide src={profile?.sizeGuide} />}
                 <div className="space-y-5">
                   {items.map((s) => (
                     <div key={s.id} className="rounded-2xl overflow-hidden" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
@@ -825,7 +890,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
                           <span className="flex items-center gap-1"><Clock size={14} color={COLORS.muted} /> {formatDuration(s.duration)}</span>
                           <span style={{ color: COLORS.accentSoft, fontWeight: 600 }}>Desde {s.price} €</span>
                         </div>
-                        <button onClick={() => setSelectedService(s)} className="mt-4 text-sm font-medium flex items-center gap-1" style={{ color: COLORS.accentSoft }}>
+                        <button onClick={() => chooseService(s)} className="mt-4 text-sm font-medium flex items-center gap-1" style={{ color: COLORS.accentSoft }}>
                           Reservar este servicio →
                         </button>
                       </div>
@@ -838,7 +903,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
         </div>
       )}
 
-      {selectedService && (
+      {selectedService && step > 1 && (
         <div className="rounded-2xl overflow-hidden mb-8" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
           <div className="p-4 flex items-center gap-4">
             {selectedService.photo && <img src={selectedService.photo} alt={selectedService.name} className="w-16 h-16 object-cover rounded-lg flex-shrink-0" />}
@@ -846,17 +911,17 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
               <p className="service-title text-sm" style={{ color: COLORS.ink }}>{selectedService.name}</p>
               <p className="text-xs" style={{ color: COLORS.accentSoft }}>Desde {selectedService.price} € · {formatDuration(selectedService.duration)}</p>
             </div>
-            <button onClick={() => { setSelectedService(null); setExtraIds([]); }} className="text-xs underline flex-shrink-0" style={{ color: COLORS.muted }}>Cambiar</button>
+            <button type="button" onClick={resetService} className="text-xs underline flex-shrink-0" style={{ color: COLORS.muted }}>Cambiar</button>
           </div>
         </div>
       )}
 
-      {selectedService && services.length > 1 && (
+      {selectedService && step === 2 && (
         <div className="mb-8">
-          <p className="text-sm font-medium mb-1" style={{ color: COLORS.ink }}>¿Quieres añadir algo más a tu cita?</p>
-          <p className="text-xs mb-3" style={{ color: COLORS.muted }}>Por ejemplo, una pedicura junto con tu manicura.</p>
+          <p className="text-base font-medium mb-1" style={{ color: COLORS.ink }}>¿Deseas añadir algún servicio más?</p>
+          <p className="text-xs mb-4" style={{ color: COLORS.muted }}>Por ejemplo, una pedicura junto con tu manicura. Es opcional.</p>
           <div className="space-y-2">
-            {services.filter((s) => s.id !== selectedService.id).map((s) => (
+            {extraOptions.map((s) => (
               <label key={s.id} className="flex items-center gap-3 p-3 rounded-xl cursor-pointer" style={{ background: COLORS.card, border: `1px solid ${extraIds.includes(s.id) ? COLORS.accentSoft : COLORS.border}` }}>
                 <input type="checkbox" checked={extraIds.includes(s.id)} onChange={() => toggleExtra(s.id)} className="flex-shrink-0" />
                 <div className="flex-1">
@@ -871,11 +936,22 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
               Total: <span style={{ color: COLORS.accentSoft, fontWeight: 600 }}>{totalPrice} €</span> · {formatDuration(totalDuration)} aprox.
             </p>
           )}
+          <button type="button" onClick={() => setStep(3)} className="w-full py-3 rounded-full display-font text-sm mt-5 transition" style={{ background: COLORS.accent, color: "#FFF" }}>
+            {extraIds.length > 0 ? "Continuar con mi selección" : "No, gracias · continuar"}
+          </button>
+          <button type="button" onClick={resetService} className="w-full text-xs underline mt-3" style={{ color: COLORS.muted }}>Volver a elegir servicio</button>
         </div>
       )}
 
-      {selectedService && (
+      {selectedService && step === 3 && (
         <form onSubmit={submit} className="space-y-4">
+          {extraServices.length > 0 && (
+            <div className="p-3 rounded-xl text-sm" style={{ background: COLORS.soft, color: COLORS.ink }}>
+              <p>Con: {extraServices.map((x) => x.name).join(" + ")}</p>
+              <p className="mt-1">Total: <span style={{ color: COLORS.accentSoft, fontWeight: 600 }}>{totalPrice} €</span> · {formatDuration(totalDuration)} aprox.</p>
+              {extraOptions.length > 0 && <button type="button" onClick={() => setStep(2)} className="text-xs underline mt-1" style={{ color: COLORS.muted }}>Cambiar extras</button>}
+            </div>
+          )}
           <div className="grid md:grid-cols-2 gap-4">
             <Field label="Tu nombre"><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="jcb-input" /></Field>
             <Field label="Teléfono"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="jcb-input" /></Field>
@@ -920,8 +996,8 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
             </div>
           )}
 
-          <button type="submit" disabled={!form.time} className="w-full py-3 rounded-full display-font text-sm mt-4 transition" style={{ background: COLORS.accent, color: "#FFF", opacity: form.time ? 1 : 0.5 }}>
-            Solicitar cita
+          <button type="submit" disabled={!form.time || sending} className="w-full py-3 rounded-full display-font text-sm mt-4 transition" style={{ background: COLORS.accent, color: "#FFF", opacity: form.time && !sending ? 1 : 0.5 }}>
+            {sending ? "Enviando…" : "Solicitar cita"}
           </button>
         </form>
       )}
@@ -1456,6 +1532,21 @@ function SalonTab({ profile, setProfile }) {
       <div className="space-y-4 max-w-md">
         <Field label="Frase de bienvenida"><input value={local.tagline} onChange={(e) => setLocal({ ...local, tagline: e.target.value })} className="jcb-input" /></Field>
         <Field label="Bio corta (aparece en la portada)"><textarea value={local.bio} onChange={(e) => setLocal({ ...local, bio: e.target.value })} className="jcb-input" rows={3} /></Field>
+
+        <div className="pt-2 pb-1">
+          <p className="text-sm font-medium" style={{ color: COLORS.ink }}>Guía de tallas (acrílico)</p>
+          <p className="text-xs" style={{ color: COLORS.muted }}>Aparece en Manicura, en la página de servicios y al reservar. Las clientas pueden ampliarla.</p>
+        </div>
+        <div>
+          {local.sizeGuide && (
+            <img src={local.sizeGuide} className="w-32 rounded-lg mb-2" style={{ border: `1px solid ${COLORS.border}` }} />
+          )}
+          <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: COLORS.accentSoft }}>
+            <ImageIcon size={16} /> {local.sizeGuide ? "Cambiar guía" : "Añadir guía"}
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && compressImage(e.target.files[0], (url) => setLocal((prev) => ({ ...prev, sizeGuide: url })), 1600)} />
+          </label>
+          {local.sizeGuide && <button type="button" onClick={() => setLocal({ ...local, sizeGuide: null })} className="text-xs underline mt-2" style={{ color: COLORS.muted }}>Quitar guía</button>}
+        </div>
 
         <div className="pt-2 pb-1">
           <p className="text-sm font-medium" style={{ color: COLORS.ink }}>Sección "Sobre mí"</p>
