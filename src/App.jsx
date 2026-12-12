@@ -49,7 +49,7 @@ async function sendCancellationEmail(appointment) {
   }
 }
 import {
-  Sparkles, Clock, Check, X, Plus, Trash2, Image as ImageIcon, Lock, ArrowLeft,
+  Ruler, Sparkles, Clock, Check, X, Plus, Trash2, Image as ImageIcon, Lock, ArrowLeft,
   Star, Ban, LayoutGrid, CalendarDays, ClipboardList, Wand2, Wallet, Store, MessageSquareHeart, Menu, ChevronDown, HelpCircle
 } from "lucide-react";
 
@@ -65,7 +65,9 @@ const DEFAULT_SERVICES = [
   { id: "s5", name: "Nivelación Ruber", size: null, price: 22, duration: 60, description: "Nivelación con ruber para una base perfecta.", photo: null, category: "Manicura" },
 ];
 
-const SERVICE_CATEGORIES = ["Manicura", "Pedicura", "Otros"];
+// "Manicura" se mantiene solo para servicios antiguos; los nuevos van en Acrílico o Sistemas de gel
+const SERVICE_CATEGORIES = ["Acrílico", "Sistemas de gel", "Manicura", "Pedicura", "Otros"];
+const MANI_FAMILY = ["Acrílico", "Sistemas de gel", "Manicura"];
 
 // Disponibilidad guardada por fecha exacta (no por día de la semana repetido),
 // porque el horario de Jay cambia cada semana según su otro trabajo.
@@ -165,7 +167,7 @@ function compressImage(file, cb, max = 1000) {
     c.height = Math.round(img.height * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     URL.revokeObjectURL(url);
-    cb(c.toDataURL("image/jpeg", max > 1000 ? 0.85 : 0.75));
+    cb(file.type === "image/png" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", max > 1000 ? 0.85 : 0.75));
   };
   img.onerror = () => alert("No se pudo leer la foto. Prueba con otra.");
   img.src = url;
@@ -589,6 +591,7 @@ function ClientView({ profile, services, reviews, faqs, onSubmit, onGiftCardRequ
       {mode === "services" && (
         <div className="max-w-2xl mx-auto px-6 pt-10 pb-20">
           <BackButton onClick={() => setMode("menu")} />
+          <SizeGuideFab src={profile.sizeGuide} />
           <h2 className="display-font text-xl mb-2" style={{ color: COLORS.ink }}>¿Qué servicio me quiero realizar?</h2>
           <p className="text-sm mb-8" style={{ color: COLORS.muted }}>Así trabajo y esto es lo que puedes pedirte. Toca cualquier foto para ver más detalles.</p>
           {SERVICE_CATEGORIES.map((cat) => {
@@ -597,7 +600,6 @@ function ClientView({ profile, services, reviews, faqs, onSubmit, onGiftCardRequ
             return (
               <div key={cat} className="mb-8">
                 <div className="flex items-center gap-3 mb-4"><h3 className="display-font text-lg" style={{ color: COLORS.ink }}>{cat}</h3><div className="flex-1 h-px" style={{ background: COLORS.border }} /></div>
-                {cat === "Manicura" && <SizeGuide src={profile.sizeGuide} />}
                 <div className="grid grid-cols-2 gap-3">
                   {items.map((s) => (
                     <button key={s.id} onClick={() => setViewingService(s)} className="text-left rounded-2xl overflow-hidden transition"
@@ -751,24 +753,23 @@ function ClientCalendar({ selectedDate, onSelectDate, datesWithHours }) {
   );
 }
 
-function SizeGuide({ src }) {
+function SizeGuideFab({ src }) {
   const [open, setOpen] = useState(false);
   if (!src) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="w-full text-left rounded-2xl overflow-hidden mb-5" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
-        <img src={src} alt="Guía de tallas" className="w-full max-h-72 object-cover object-top" />
-        <div className="p-3 flex items-center justify-between">
-          <span className="service-title text-sm">Guía de tallas</span>
-          <span className="text-xs" style={{ color: COLORS.accentSoft }}>Toca para ampliar</span>
-        </div>
+      <button type="button" onClick={() => setOpen(true)} className="fixed z-40 flex items-center gap-2 px-4 py-3 rounded-full text-sm display-font"
+        style={{ right: 16, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", background: COLORS.accent, color: "#FFF", boxShadow: "0 6px 18px rgba(227,28,121,0.35)" }}>
+        <Ruler size={16} /> Guía de tallas
       </button>
       {open && (
         <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ background: "rgba(36,16,20,0.7)" }} onClick={() => setOpen(false)}>
-          <div className="max-w-lg w-full max-h-full overflow-auto rounded-2xl" style={{ background: COLORS.bg }} onClick={(e) => e.stopPropagation()}>
-            <img src={src} alt="Guía de tallas" className="w-full" />
-            <div className="p-4 text-center">
-              <button onClick={() => setOpen(false)} className="text-sm underline" style={{ color: COLORS.accentSoft }}>Cerrar</button>
+          <div className="max-w-md w-full max-h-full flex flex-col rounded-2xl overflow-hidden" style={{ background: "#F9E6EA" }} onClick={(e) => e.stopPropagation()}>
+            <div className="overflow-auto flex-1">
+              <img src={src} alt="Guía de tallas" className="w-full" />
+            </div>
+            <div className="p-3 text-center" style={{ background: "#F9E6EA" }}>
+              <button onClick={() => setOpen(false)} className="px-6 py-2 rounded-full text-sm" style={{ background: COLORS.ink, color: "#FFF" }}>Cerrar</button>
             </div>
           </div>
         </div>
@@ -797,7 +798,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
 
-  const catOf = (sv) => ((sv && sv.category) || "Manicura").trim();
+  const catOf = (sv) => { const c = ((sv && sv.category) || "Manicura").trim(); return MANI_FAMILY.includes(c) ? "Manicura" : c; };
   // Solo se ofrecen como extra servicios de OTRA categoría (así no se repite la talla)
   const extraOptions = selectedService ? services.filter((s) => s.id !== selectedService.id && catOf(s) !== catOf(selectedService)) : [];
   const chooseService = (s) => {
@@ -857,6 +858,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
   return (
     <div>
       <h2 className="display-font text-xl md:text-2xl mb-2" style={{ color: COLORS.ink }}>Reserva tu cita</h2>
+      {step === 1 && !extrasOpen && <SizeGuideFab src={profile?.sizeGuide} />}
       {step === 1 && (
         <>
           <div className="mb-6 px-4 py-3 rounded-xl text-sm" style={{ background: COLORS.soft, border: `1px solid ${COLORS.border}`, color: COLORS.ink }}>
@@ -874,7 +876,6 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
             return (
               <div key={cat} className="mb-8">
                 <div className="flex items-center gap-3 mb-4"><h3 className="display-font text-lg" style={{ color: COLORS.ink }}>{cat}</h3><div className="flex-1 h-px" style={{ background: COLORS.border }} /></div>
-                {cat === "Manicura" && <SizeGuide src={profile?.sizeGuide} />}
                 <div className="space-y-5">
                   {items.map((s) => (
                     <div key={s.id} className="rounded-2xl overflow-hidden" style={{ background: COLORS.card, border: `1px solid ${COLORS.border}` }}>
@@ -1544,7 +1545,7 @@ function SalonTab({ profile, setProfile }) {
 
         <div className="pt-2 pb-1">
           <p className="text-sm font-medium" style={{ color: COLORS.ink }}>Guía de tallas (acrílico)</p>
-          <p className="text-xs" style={{ color: COLORS.muted }}>Aparece en Manicura, en la página de servicios y al reservar. Las clientas pueden ampliarla.</p>
+          <p className="text-xs" style={{ color: COLORS.muted }}>Sale como botón flotante "Guía de tallas" en la página de servicios y al reservar. Sube un PNG para que se vea sin fondo.</p>
         </div>
         <div>
           {local.sizeGuide && (
@@ -1700,7 +1701,7 @@ function FaqTab({ faqs, setFaqs }) {
 
 function ServicesTab({ services, setServices }) {
   const [editing, setEditing] = useState(null);
-  const blank = { id: "", name: "", size: "", price: "", duration: 60, description: "", photo: null, category: SERVICE_CATEGORIES[0] };
+  const blank = { id: "", name: "", size: "", price: "", duration: 60, description: "", photo: null, category: "Acrílico" };
 
   const save = (svc) => {
     if (svc.id) setServices(services.map((s) => (s.id === svc.id ? svc : s)));
@@ -1766,8 +1767,8 @@ function ServicesTab({ services, setServices }) {
               <input placeholder="Nombre" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="jcb-input" />
               <div>
                 <span className="text-xs uppercase tracking-wide mb-1 block" style={{ color: COLORS.muted }}>Categoría</span>
-                <select value={editing.category || SERVICE_CATEGORIES[0]} onChange={(e) => setEditing({ ...editing, category: e.target.value })} className="jcb-input">
-                  {SERVICE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                <select value={editing.category || "Acrílico"} onChange={(e) => setEditing({ ...editing, category: e.target.value })} className="jcb-input">
+                  {SERVICE_CATEGORIES.filter((c) => c !== "Manicura" || editing.category === "Manicura").map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
