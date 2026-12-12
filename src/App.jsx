@@ -790,6 +790,7 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
   const [extraIds, setExtraIds] = useState([]);
   const [step, setStep] = useState(1); // 1 = servicio, 2 = ¿algo más?, 3 = día y datos
   const [sending, setSending] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(false); // ventana "¿Deseas reservar algo más?"
   const [form, setForm] = useState({ name: "", phone: "", email: "", date: "", time: "" });
   const [sent, setSent] = useState(false);
   const slots = slotsForDate(form.date);
@@ -803,9 +804,10 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
     setSelectedService(s);
     setExtraIds([]);
     const hasExtras = services.some((x) => x.id !== s.id && catOf(x) !== catOf(s));
-    setStep(hasExtras ? 2 : 3);
+    if (hasExtras) setExtrasOpen(true); else setStep(3);
   };
-  const resetService = () => { setSelectedService(null); setExtraIds([]); setStep(1); };
+  const resetService = () => { setSelectedService(null); setExtraIds([]); setExtrasOpen(false); setStep(1); };
+  const continueToDate = () => { setExtrasOpen(false); setStep(3); };
 
   const extraServices = services.filter((s) => extraIds.includes(s.id));
   const totalPrice = (selectedService?.price || 0) + extraServices.reduce((sum, s) => sum + s.price, 0);
@@ -916,40 +918,13 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
         </div>
       )}
 
-      {selectedService && step === 2 && (
-        <div className="mb-8">
-          <p className="text-base font-medium mb-1" style={{ color: COLORS.ink }}>¿Deseas añadir algún servicio más?</p>
-          <p className="text-xs mb-4" style={{ color: COLORS.muted }}>Por ejemplo, una pedicura junto con tu manicura. Es opcional.</p>
-          <div className="space-y-2">
-            {extraOptions.map((s) => (
-              <label key={s.id} className="flex items-center gap-3 p-3 rounded-xl cursor-pointer" style={{ background: COLORS.card, border: `1px solid ${extraIds.includes(s.id) ? COLORS.accentSoft : COLORS.border}` }}>
-                <input type="checkbox" checked={extraIds.includes(s.id)} onChange={() => toggleExtra(s.id)} className="flex-shrink-0" />
-                <div className="flex-1">
-                  <span className="service-title text-sm">{s.name}</span>
-                  <span className="text-xs block" style={{ color: COLORS.muted }}>+{s.price} € · +{formatDuration(s.duration)}</span>
-                </div>
-              </label>
-            ))}
-          </div>
-          {extraIds.length > 0 && (
-            <p className="text-sm mt-3" style={{ color: COLORS.ink }}>
-              Total: <span style={{ color: COLORS.accentSoft, fontWeight: 600 }}>{totalPrice} €</span> · {formatDuration(totalDuration)} aprox.
-            </p>
-          )}
-          <button type="button" onClick={() => setStep(3)} className="w-full py-3 rounded-full display-font text-sm mt-5 transition" style={{ background: COLORS.accent, color: "#FFF" }}>
-            {extraIds.length > 0 ? "Continuar con mi selección" : "No, gracias · continuar"}
-          </button>
-          <button type="button" onClick={resetService} className="w-full text-xs underline mt-3" style={{ color: COLORS.muted }}>Volver a elegir servicio</button>
-        </div>
-      )}
-
       {selectedService && step === 3 && (
         <form onSubmit={submit} className="space-y-4">
           {extraServices.length > 0 && (
             <div className="p-3 rounded-xl text-sm" style={{ background: COLORS.soft, color: COLORS.ink }}>
               <p>Con: {extraServices.map((x) => x.name).join(" + ")}</p>
               <p className="mt-1">Total: <span style={{ color: COLORS.accentSoft, fontWeight: 600 }}>{totalPrice} €</span> · {formatDuration(totalDuration)} aprox.</p>
-              {extraOptions.length > 0 && <button type="button" onClick={() => setStep(2)} className="text-xs underline mt-1" style={{ color: COLORS.muted }}>Cambiar extras</button>}
+              {extraOptions.length > 0 && <button type="button" onClick={() => setExtrasOpen(true)} className="text-xs underline mt-1" style={{ color: COLORS.muted }}>Cambiar extras</button>}
             </div>
           )}
           <div className="grid md:grid-cols-2 gap-4">
@@ -1000,6 +975,40 @@ function BookingFlow({ profile, services, slotsForDate, allSlotsForDate, datesWi
             {sending ? "Enviando…" : "Solicitar cita"}
           </button>
         </form>
+      )}
+
+      {extrasOpen && selectedService && (
+        <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ background: "rgba(36,16,20,0.55)" }} onClick={resetService}>
+          <div className="w-full max-w-md max-h-full flex flex-col rounded-2xl overflow-hidden" style={{ background: COLORS.bg }} onClick={(e) => e.stopPropagation()}>
+            <div className="p-5 overflow-auto">
+              <p className="text-xs mb-1" style={{ color: COLORS.accentSoft }}>Has elegido: {selectedService.name}</p>
+              <h3 className="display-font text-lg mb-1" style={{ color: COLORS.ink }}>¿Deseas reservar algo más?</h3>
+              <p className="text-xs mb-4" style={{ color: COLORS.muted }}>Puedes añadirlo a la misma cita. Es opcional.</p>
+              <div className="space-y-2">
+                {extraOptions.map((x) => (
+                  <label key={x.id} className="flex items-center gap-3 p-3 rounded-xl cursor-pointer" style={{ background: COLORS.card, border: `1px solid ${extraIds.includes(x.id) ? COLORS.accentSoft : COLORS.border}` }}>
+                    <input type="checkbox" checked={extraIds.includes(x.id)} onChange={() => toggleExtra(x.id)} className="flex-shrink-0" />
+                    <div className="flex-1">
+                      <span className="service-title text-sm">{x.name}</span>
+                      <span className="text-xs block" style={{ color: COLORS.muted }}>+{x.price} € · +{formatDuration(x.duration)}</span>
+                    </div>
+                  </label>
+                ))}
+              </div>
+              {extraIds.length > 0 && (
+                <p className="text-sm mt-3" style={{ color: COLORS.ink }}>
+                  Total: <span style={{ color: COLORS.accentSoft, fontWeight: 600 }}>{totalPrice} €</span> · {formatDuration(totalDuration)} aprox.
+                </p>
+              )}
+            </div>
+            <div className="p-4 border-t" style={{ borderColor: COLORS.border }}>
+              <button type="button" onClick={continueToDate} className="w-full py-3 rounded-full display-font text-sm transition" style={{ background: COLORS.accent, color: "#FFF" }}>
+                {extraIds.length > 0 ? "Añadir y continuar" : "No deseo añadir nada más a mi cita"}
+              </button>
+              <button type="button" onClick={resetService} className="w-full text-xs underline mt-3" style={{ color: COLORS.muted }}>Elegir otro servicio</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
